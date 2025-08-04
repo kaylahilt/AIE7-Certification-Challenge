@@ -1,0 +1,50 @@
+# Statement Attributes Configuration
+# Unified configuration for statement types and topic categories
+
+# ACTIVE STATEMENT TYPES - Currently in use
+active_statement_types:
+  - name: "guidance"
+    description: "Forward-looking statements about expectations"
+    examples: ["We expect readout in Q2", "Our guidance for the year is..."]
+    
+  - name: "clarification" 
+    description: "Statements that clarify or explain previous information"
+    examples: ["To clarify our earlier statement...", "What I meant was..."]
+
+# INACTIVE STATEMENT TYPES - Available for activation as needed
+inactive_statement_types:
+  - name: "update"
+    description: "Progress updates on ongoing activities"
+    examples: ["We've completed enrollment", "The trial is progressing"]
+    
+  - name: "correction"
+    description: "Corrections to previously stated information"
+    examples: ["I misspoke earlier", "To correct my previous statement"]
+
+# ACTIVE TOPIC CATEGORIES - Currently in use
+active_topics:
+  clinical_development:
+    - name: "clinical_timeline"
+      description: "Statements about clinical trial timelines and milestones"
+      keywords: ["readout", "enrollment", "trial", "phase", "study"]
+      
+    - name: "safety_data" 
+      description: "Statements about safety events, adverse events, tolerability"
+      keywords: ["safety", "adverse", "tolerability", "side effects"]
+
+# INACTIVE TOPICS - Available for activation as needed
+inactive_topics:
+  clinical_development:
+    - name: "enrollment"
+      description: "Patient enrollment progress and challenges"
+      keywords: ["enrollment", "patients", "recruiting", "screening"]
+      
+    - name: "readout"
+      description: "Data readout timing and expectations"
+      keywords: ["readout", "data", "results", "topline"]
+
+# VALIDATION RULES
+validation_rules:
+  min_confidence: 0.6
+  require_human_review_below: 0.7
+  auto_approve_above: 0.9
