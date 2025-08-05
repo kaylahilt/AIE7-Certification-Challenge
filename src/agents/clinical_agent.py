@@ -74,8 +74,17 @@ class ClinicalAgent(BaseInvestmentAgent):
                 "pipeline_updates": []
             }
         
+        # Get additional context from external tools
+        print("🔍 Searching external clinical databases...")
+        additional_context = self._get_additional_clinical_context(query)
+        
         # Perform LLM analysis
         analysis = self.analyze_with_llm(query, context_chunks)
+        
+        # Append additional context if available
+        if additional_context:
+            analysis += f"\n\n**Additional Clinical Research Context:**\n{additional_context}"
+            print("✅ External clinical data integrated")
         
         # Extract pipeline updates
         pipeline_updates = self._extract_pipeline_updates(context_chunks)

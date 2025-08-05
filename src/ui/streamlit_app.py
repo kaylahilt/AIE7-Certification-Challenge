@@ -269,25 +269,75 @@ class BiotechResearchApp:
     
     def execute_research(self, query: str, research_type: str):
         """Execute research query and store results"""
-        with st.spinner("🔄 Running multi-agent analysis..."):
-            try:
-                # Execute research
-                results = st.session_state.orchestrator.research(query, research_type)
+        # Create status placeholders
+        status_container = st.container()
+        
+        with status_container:
+            st.subheader("🔄 Agent Processing Status")
+            
+            # Create status columns for each agent
+            col1, col2, col3 = st.columns(3)
+            
+            with col1:
+                financial_status = st.empty()
+                financial_status.info("💰 **Financial Agent**: Initializing...")
+            
+            with col2:
+                clinical_status = st.empty()
+                clinical_status.info("🧬 **Clinical Agent**: Waiting...")
                 
-                # Add to history
-                research_session = {
-                    "timestamp": datetime.now().isoformat(),
-                    "query": query,
-                    "research_type": research_type,
-                    "results": results
-                }
-                st.session_state.research_history.append(research_session)
-                
-                # Rerun to display results below
-                st.rerun()
-                
-            except Exception as e:
-                st.error(f"❌ Research failed: {str(e)}")
+            with col3:
+                competitive_status = st.empty()
+                competitive_status.info("⚔️ **Competitive Agent**: Waiting...")
+        
+        try:
+            # Update status - Financial Agent
+            financial_status.info("💰 **Financial Agent**: Searching transcripts...")
+            
+            # Check if this is financial-focused or comprehensive
+            if research_type in ["financial", "comprehensive"]:
+                financial_status.warning("💰 **Financial Agent**: 🔍 Searching financial news and market data...")
+            
+            # Update status - Clinical Agent  
+            clinical_status.info("🧬 **Clinical Agent**: Searching transcripts...")
+            
+            # Check if this is clinical-focused or comprehensive
+            if research_type in ["clinical", "comprehensive"]:
+                clinical_status.warning("🧬 **Clinical Agent**: 🔍 Searching external clinical databases...")
+            
+            # Update status - Competitive Agent
+            competitive_status.info("⚔️ **Competitive Agent**: Searching transcripts...")
+            
+            # Check if this is competitive-focused or comprehensive  
+            if research_type in ["competitive", "comprehensive"]:
+                competitive_status.warning("⚔️ **Competitive Agent**: 🔍 Searching competitive intelligence sources...")
+            
+            # Execute research
+            results = st.session_state.orchestrator.research(query, research_type)
+            
+            # Update final status
+            financial_status.success("💰 **Financial Agent**: ✅ Analysis complete")
+            clinical_status.success("🧬 **Clinical Agent**: ✅ Analysis complete") 
+            competitive_status.success("⚔️ **Competitive Agent**: ✅ Analysis complete")
+            
+            # Add to history
+            research_session = {
+                "timestamp": datetime.now().isoformat(),
+                "query": query,
+                "research_type": research_type,
+                "results": results
+            }
+            st.session_state.research_history.append(research_session)
+            
+            # Rerun to display results below
+            st.rerun()
+            
+        except Exception as e:
+            # Update status to show error
+            financial_status.error("💰 **Financial Agent**: ❌ Error occurred")
+            clinical_status.error("🧬 **Clinical Agent**: ❌ Error occurred") 
+            competitive_status.error("⚔️ **Competitive Agent**: ❌ Error occurred")
+            st.error(f"❌ Research failed: {str(e)}")
     
     def display_latest_results(self):
         """Display the most recent research results below the query interface"""

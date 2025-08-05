@@ -75,8 +75,17 @@ class CompetitiveAgent(BaseInvestmentAgent):
                 "competitive_insights": []
             }
         
+        # Get additional context from external tools
+        print("🔍 Searching competitive intelligence sources...")
+        additional_context = self._get_additional_competitive_context(query)
+        
         # Perform LLM analysis
         analysis = self.analyze_with_llm(query, context_chunks)
+        
+        # Append additional context if available
+        if additional_context:
+            analysis += f"\n\n**Additional Competitive Intelligence:**\n{additional_context}"
+            print("✅ External competitive data integrated")
         
         # Extract competitive insights
         competitive_insights = self._extract_competitive_insights(context_chunks)

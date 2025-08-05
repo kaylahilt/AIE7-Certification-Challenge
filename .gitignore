@@ -12,3 +12,9 @@ __pycache__/
 # Large data files
 data/raw/
 *.pdf
+
+# Keep these directories in the repo
+!scripts/
+!demos/
+!docs/
+!tests/
