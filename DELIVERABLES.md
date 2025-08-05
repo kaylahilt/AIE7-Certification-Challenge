@@ -2,6 +2,8 @@ AIE7 Certification Challenge<br>
 Kayla Hiltermann<br>
 August 5, 2025
 
+LOOM: https://www.loom.com/share/e3ff6a4c00f74e7d8226f9741319d585
+
 ## Task 1: Defining your Problem and Audience
 
 ### 1. Description of the problem
@@ -132,6 +134,8 @@ Other retrieval techniques for this application:
 | **Context Recall** | **1.000** | **1.000** | **+0.0%** ➡️ |
 | **Context Precision** | **1.000** | **1.000** | **+0.0%** ➡️ |
 | **Answer Correctness** | **0.500** | **0.797** | **+59.2%** 📈 |
+
+While there was meaningful improvement across Answer Correctness and Answer Relevancy, Faithfulness declined. I think this is because our outputs are largely subjective and unstructured, therefore making the RAGAS faithfulness metric misaligned with our personal goals. Developing custom eval metrics in the future is absolutely paramount to ensure the results meet the standard for investment use cases.
 
 ### 2. Future improvements
 
