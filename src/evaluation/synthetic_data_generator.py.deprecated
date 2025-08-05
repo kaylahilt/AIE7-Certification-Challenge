@@ -1,0 +1,20 @@
+"""
+DEPRECATED: Custom Synthetic Data Generator
+
+This file has been replaced by src/evaluation/ragas_synthetic_generator.py
+which uses RAGAS's built-in synthetic data generation capabilities.
+
+The new approach:
+1. Uses RAGAS TestsetGenerator for better quality synthetic data
+2. Eliminates hardcoded investment themes and keywords  
+3. Provides LLM-powered theme extraction and question categorization
+4. Supports multiple evolution strategies (simple, reasoning, multi_context)
+5. Is more maintainable and follows RAGAS best practices
+
+Migration Guide:
+- Replace InvestmentQAGenerator with BiotechInvestmentTestsetGenerator
+- Use generate_investment_testset() instead of generate_evaluation_dataset()
+- RAGAS handles Q&A generation natively - no custom parsing needed
+"""
+
+# This file is deprecated - use ragas_synthetic_generator.py instead
