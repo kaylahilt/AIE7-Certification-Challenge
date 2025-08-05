@@ -365,40 +365,9 @@ class BiotechResearchApp:
         # Overall Assessment at the top
         st.subheader("🎯 Overall Assessment")
         
-        # Extract agent summaries and create risk likelihood if applicable
-        agent_summaries = self._extract_agent_summaries(agent_results)
-        risk_likelihood = self._calculate_risk_likelihood(synthesis, agent_results)
-        
-        # Display likelihood for risk-based queries
-        if risk_likelihood is not None:
-            col1, col2 = st.columns([1, 3])
-            with col1:
-                likelihood_color = "🔴" if risk_likelihood > 0.7 else "🟡" if risk_likelihood > 0.4 else "🟢"
-                st.metric("📊 Risk Likelihood", f"{likelihood_color} {risk_likelihood:.2f}", 
-                         help="Probability score (0.0 = Very Low Risk, 1.0 = Very High Risk)")
-            with col2:
-                risk_level = "HIGH" if risk_likelihood > 0.7 else "MODERATE" if risk_likelihood > 0.4 else "LOW"
-                st.info(f"**Risk Assessment:** {risk_level} - Based on analysis of financial, clinical, and competitive factors")
-        
-        # Agent Summary Cards
-        st.subheader("📋 Agent Findings Summary")
-        cols = st.columns(3)
-        
-        agent_icons = {"financial": "💰", "clinical": "🧬", "competitive": "⚔️"}
-        agent_names = {"financial": "Financial", "clinical": "Clinical", "competitive": "Competitive"}
-        
-        for i, (agent_key, summary) in enumerate(agent_summaries.items()):
-            with cols[i]:
-                confidence = confidence_scores.get(agent_key, 0)
-                confidence_color = "🟢" if confidence > 0.7 else "🟡" if confidence > 0.5 else "🔴"
-                
-                st.markdown(f"""
-                **{agent_icons.get(agent_key, '🤖')} {agent_names.get(agent_key, agent_key.title())} Agent**
-                
-                {summary}
-                
-                {confidence_color} **Confidence:** {confidence:.2f}
-                """)
+        # Generate cohesive consolidated summary
+        consolidated_summary = self._generate_consolidated_summary(agent_results, confidence_scores)
+        st.markdown(consolidated_summary)
         
         # Quick metrics overview
         st.subheader("📊 Analysis Metrics")
@@ -557,6 +526,86 @@ class BiotechResearchApp:
             summaries[agent_name] = summary
         
         return summaries
+    
+    def _generate_consolidated_summary(self, agent_results: Dict[str, Any], confidence_scores: Dict[str, float]) -> str:
+        """Generate a cohesive consolidated summary across all agents"""
+        
+        # Extract key findings from each agent
+        financial_findings = ""
+        clinical_findings = ""
+        competitive_findings = ""
+        
+        agent_icons = {"financial": "💰", "clinical": "🧬", "competitive": "⚔️"}
+        
+        for agent_name, agent_result in agent_results.items():
+            if not agent_result or not agent_result.get("analysis"):
+                continue
+                
+            analysis = agent_result["analysis"]
+            confidence = confidence_scores.get(agent_name, 0)
+            
+            # Extract first meaningful paragraph or key points
+            if "**📊 TRANSCRIPT FACTS:**" in analysis:
+                # Extract facts section
+                facts_start = analysis.find("**📊 TRANSCRIPT FACTS:**")
+                facts_end = analysis.find("**🔍 INVESTMENT ANALYSIS:**")
+                if facts_end == -1:
+                    facts_end = analysis.find("**📋 SOURCE SUMMARY:**")
+                if facts_end == -1:
+                    facts_end = len(analysis)
+                
+                facts_section = analysis[facts_start:facts_end].replace("**📊 TRANSCRIPT FACTS:**", "").strip()
+                
+                # Take first 2-3 sentences
+                sentences = [s.strip() + "." for s in facts_section.split('.') if len(s.strip()) > 20][:2]
+                key_finding = " ".join(sentences)
+            else:
+                # Fallback: extract first meaningful sentences
+                sentences = analysis.replace('\n', ' ').split('.')
+                meaningful_sentences = []
+                for sentence in sentences[:3]:
+                    sentence = sentence.strip()
+                    if len(sentence) > 30 and not sentence.startswith('#') and not sentence.startswith('**'):
+                        meaningful_sentences.append(sentence)
+                        if len(meaningful_sentences) >= 2:
+                            break
+                key_finding = '. '.join(meaningful_sentences) + '.' if meaningful_sentences else "Analysis completed."
+            
+            # Truncate if too long
+            if len(key_finding) > 150:
+                key_finding = key_finding[:150] + "..."
+            
+            # Assign to appropriate category
+            if agent_name == "financial":
+                financial_findings = key_finding
+            elif agent_name == "clinical":
+                clinical_findings = key_finding
+            elif agent_name == "competitive":
+                competitive_findings = key_finding
+        
+        # Build consolidated summary
+        summary_parts = []
+        
+        if financial_findings:
+            summary_parts.append(f"**💰 Financial Perspective:** {financial_findings}")
+        
+        if clinical_findings:
+            summary_parts.append(f"**🧬 Clinical Perspective:** {clinical_findings}")
+        
+        if competitive_findings:
+            summary_parts.append(f"**⚔️ Competitive Perspective:** {competitive_findings}")
+        
+        if not summary_parts:
+            return "**📋 Summary:** No significant findings were identified across the analyzed data sources."
+        
+        # Add overall confidence indicator
+        avg_confidence = sum(confidence_scores.values()) / len(confidence_scores) if confidence_scores else 0
+        confidence_indicator = "🟢 High" if avg_confidence > 0.7 else "🟡 Moderate" if avg_confidence > 0.5 else "🔴 Low"
+        
+        consolidated = "\n\n".join(summary_parts)
+        consolidated += f"\n\n**📊 Data Quality:** {confidence_indicator} confidence based on available transcript sources."
+        
+        return consolidated
     
     def _calculate_risk_likelihood(self, synthesis: str, agent_results: Dict[str, Any]) -> float:
         """Calculate risk likelihood for risk-based queries"""
