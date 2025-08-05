@@ -293,24 +293,15 @@ class BiotechResearchApp:
         try:
             # Update status - Financial Agent
             financial_status.info("💰 **Financial Agent**: Searching transcripts...")
-            
-            # Check if this is financial-focused or comprehensive
-            if research_type in ["financial", "comprehensive"]:
-                financial_status.warning("💰 **Financial Agent**: 🔍 Searching financial news and market data...")
+            financial_status.warning("💰 **Financial Agent**: 🔍 Analyzing financial data...")
             
             # Update status - Clinical Agent  
             clinical_status.info("🧬 **Clinical Agent**: Searching transcripts...")
-            
-            # Check if this is clinical-focused or comprehensive
-            if research_type in ["clinical", "comprehensive"]:
-                clinical_status.warning("🧬 **Clinical Agent**: 🔍 Searching external clinical databases...")
+            clinical_status.warning("🧬 **Clinical Agent**: 🔍 Analyzing transcript data...")
             
             # Update status - Competitive Agent
             competitive_status.info("⚔️ **Competitive Agent**: Searching transcripts...")
-            
-            # Check if this is competitive-focused or comprehensive  
-            if research_type in ["competitive", "comprehensive"]:
-                competitive_status.warning("⚔️ **Competitive Agent**: 🔍 Searching competitive intelligence sources...")
+            competitive_status.warning("⚔️ **Competitive Agent**: 🔍 Analyzing competitive positioning...")
             
             # Execute research
             results = st.session_state.orchestrator.research(query, research_type)
@@ -528,123 +519,101 @@ class BiotechResearchApp:
         return summaries
     
     def _generate_consolidated_summary(self, agent_results: Dict[str, Any], confidence_scores: Dict[str, float]) -> str:
-        """Generate a cohesive consolidated summary across all agents"""
+        """Generate a cohesive consolidated summary across all agents using LLM"""
         
-        # Extract key findings from each agent
-        agent_findings = {}
+        # Import LLM components
+        from langchain_openai import ChatOpenAI
+        from langchain_core.messages import SystemMessage, HumanMessage
         
+        # Get the user's query from any agent result
+        user_query = ""
+        for agent_result in agent_results.values():
+            if agent_result and agent_result.get("query"):
+                user_query = agent_result["query"]
+                break
+        
+        # Collect all agent analyses
+        agent_analyses = {}
         for agent_name, agent_result in agent_results.items():
-            if not agent_result or not agent_result.get("analysis"):
-                continue
-                
-            analysis = agent_result["analysis"]
-            
-            # Extract key facts and insights
-            if "**📊 TRANSCRIPT FACTS:**" in analysis:
-                # Extract facts section
-                facts_start = analysis.find("**📊 TRANSCRIPT FACTS:**")
-                facts_end = analysis.find("**🔍 INVESTMENT ANALYSIS:**")
-                if facts_end == -1:
-                    facts_end = analysis.find("**📋 SOURCE SUMMARY:**")
-                if facts_end == -1:
-                    facts_end = len(analysis)
-                
-                facts_section = analysis[facts_start:facts_end].replace("**📊 TRANSCRIPT FACTS:**", "").strip()
-                
-                # Get investment analysis section too
-                if "**🔍 INVESTMENT ANALYSIS:**" in analysis:
-                    analysis_start = analysis.find("**🔍 INVESTMENT ANALYSIS:**")
-                    analysis_end = analysis.find("**📋 SOURCE SUMMARY:")
-                    if analysis_end == -1:
-                        analysis_end = analysis.find("**⚠️ LIMITATIONS:")
-                    if analysis_end == -1:
-                        analysis_end = len(analysis)
-                    
-                    analysis_section = analysis[analysis_start:analysis_end].replace("**🔍 INVESTMENT ANALYSIS:**", "").strip()
-                    combined_content = facts_section + " " + analysis_section
-                else:
-                    combined_content = facts_section
-            else:
-                # Fallback: use full analysis
-                combined_content = analysis
-            
-            # Extract most important sentences
-            sentences = combined_content.replace('\n', ' ').split('.')
-            important_sentences = []
-            
-            for sentence in sentences:
-                sentence = sentence.strip()
-                # Look for sentences with key financial/clinical/competitive terms
-                if len(sentence) > 40 and not sentence.startswith('#') and not sentence.startswith('**'):
-                    # Prioritize sentences with key investment terms
-                    key_terms = ['revenue', 'earnings', 'growth', 'clinical', 'trial', 'FDA', 'approval', 
-                                'competitive', 'market', 'guidance', 'pipeline', 'safety', 'efficacy']
-                    if any(term in sentence.lower() for term in key_terms):
-                        important_sentences.append(sentence)
-                        if len(important_sentences) >= 2:
-                            break
-            
-            if not important_sentences:
-                # Fallback to first meaningful sentences
-                for sentence in sentences[:3]:
-                    sentence = sentence.strip()
-                    if len(sentence) > 30 and not sentence.startswith('#') and not sentence.startswith('**'):
-                        important_sentences.append(sentence)
-                        if len(important_sentences) >= 1:
-                            break
-            
-            agent_findings[agent_name] = important_sentences
+            if agent_result and agent_result.get("analysis"):
+                agent_analyses[agent_name] = agent_result["analysis"]
         
-        # Synthesize into coherent paragraph
-        if not any(agent_findings.values()):
-            return "**📋 Summary:** No significant findings were identified across the analyzed data sources."
+        if not agent_analyses:
+            return "The multi-agent analysis has been completed, though specific findings require additional data sources for comprehensive insights."
         
-        # Build narrative summary
-        summary_sentences = []
-        
-        # Start with financial context if available
-        if agent_findings.get("financial"):
-            financial_sentence = agent_findings["financial"][0]
-            summary_sentences.append(financial_sentence)
-        
-        # Add clinical insights
-        if agent_findings.get("clinical"):
-            clinical_sentence = agent_findings["clinical"][0]
-            # Connect to previous sentence
-            if summary_sentences:
-                summary_sentences.append(f"From a clinical perspective, {clinical_sentence.lower()}")
-            else:
-                summary_sentences.append(clinical_sentence)
-        
-        # Add competitive context
-        if agent_findings.get("competitive"):
-            competitive_sentence = agent_findings["competitive"][0]
-            # Connect to previous sentences
-            if summary_sentences:
-                summary_sentences.append(f"Competitively, {competitive_sentence.lower()}")
-            else:
-                summary_sentences.append(competitive_sentence)
-        
-        # Add additional insights if we have room (aim for 3-5 sentences)
-        if len(summary_sentences) < 4:
-            for agent_name, findings in agent_findings.items():
-                if len(findings) > 1 and len(summary_sentences) < 5:
-                    summary_sentences.append(findings[1])
-        
-        # Add confidence assessment
+        # Calculate confidence context
         avg_confidence = sum(confidence_scores.values()) / len(confidence_scores) if confidence_scores else 0
-        confidence_text = "high" if avg_confidence > 0.7 else "moderate" if avg_confidence > 0.5 else "limited"
+        active_agents = len(agent_analyses)
+        confidence_level = "high" if avg_confidence > 0.7 else "moderate" if avg_confidence > 0.5 else "limited"
         
-        if len(summary_sentences) < 5:
-            summary_sentences.append(f"This analysis is based on {confidence_text} confidence data from available transcript sources.")
+        # Initialize LLM
+        llm = ChatOpenAI(
+            model="gpt-4",
+            temperature=0.3,
+            max_tokens=500
+        )
         
-        # Join into coherent paragraph
-        paragraph = " ".join(summary_sentences)
-        
-        # Clean up any formatting issues
-        paragraph = paragraph.replace("  ", " ").replace(" .", ".").strip()
-        
-        return paragraph
+        # Create system prompt for consolidation
+        system_prompt = """You are a senior investment analyst tasked with creating executive summaries. 
+
+Your job is to synthesize findings from multiple specialized research agents into a cohesive 3-5 sentence professional summary that directly answers the user's investment research question.
+
+CRITICAL REQUIREMENTS:
+1. Write in YOUR OWN WORDS - no quotes or direct text from source material
+2. Create a flowing narrative paragraph (3-5 sentences)
+3. Focus on directly answering the user's specific question
+4. Include quantitative details when relevant (revenue numbers, percentages, etc.)
+5. Provide rich context and investment implications
+6. Write as a professional investment analyst would for institutional clients
+
+AVOID:
+- Direct quotes or citations from source material
+- Bullet points or fragmented information
+- Generic statements without substance
+- References to "transcripts" or "analysis shows"
+"""
+
+        # Create human prompt with all the context
+        human_prompt = f"""
+USER'S INVESTMENT QUESTION: {user_query}
+
+RESEARCH FINDINGS FROM SPECIALIZED AGENTS:
+
+FINANCIAL AGENT ANALYSIS:
+{agent_analyses.get('financial', 'No financial analysis available')}
+
+CLINICAL AGENT ANALYSIS:
+{agent_analyses.get('clinical', 'No clinical analysis available')}
+
+COMPETITIVE AGENT ANALYSIS:
+{agent_analyses.get('competitive', 'No competitive analysis available')}
+
+DATA QUALITY CONTEXT:
+- Analysis confidence level: {confidence_level}
+- Active research agents: {active_agents}
+- Average confidence score: {avg_confidence:.2f}
+
+Please synthesize these findings into a professional 3-5 sentence executive summary that directly answers the user's investment question. Focus on the most material insights and their investment implications.
+"""
+
+        try:
+            messages = [
+                SystemMessage(content=system_prompt),
+                HumanMessage(content=human_prompt)
+            ]
+            
+            response = llm.invoke(messages)
+            summary = response.content.strip()
+            
+            # Clean up any potential formatting issues
+            summary = summary.replace('\n\n', ' ').replace('\n', ' ')
+            summary = ' '.join(summary.split())  # Normalize whitespace
+            
+            return summary
+            
+        except Exception as e:
+            # Fallback in case of LLM error
+            return f"Investment analysis synthesis temporarily unavailable. The research findings from {active_agents} specialized agents indicate {confidence_level} confidence in the available data for addressing the investment question."
     
     def _calculate_risk_likelihood(self, synthesis: str, agent_results: Dict[str, Any]) -> float:
         """Calculate risk likelihood for risk-based queries"""

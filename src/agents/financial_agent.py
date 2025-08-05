@@ -75,17 +75,8 @@ class FinancialAgent(BaseInvestmentAgent):
                 "key_metrics": []
             }
         
-        # Get additional context from external tools
-        print("🔍 Searching financial news and market data...")
-        additional_context = self._get_additional_financial_context(query)
-        
-        # Perform LLM analysis
+        # Perform LLM analysis (tools temporarily disabled for performance)
         analysis = self.analyze_with_llm(query, context_chunks)
-        
-        # Append additional context if available
-        if additional_context:
-            analysis += f"\n\n**Additional Market Context:**\n{additional_context}"
-            print("✅ External financial data integrated")
         
         # Extract key metrics
         key_metrics = self._extract_financial_metrics(context_chunks)
