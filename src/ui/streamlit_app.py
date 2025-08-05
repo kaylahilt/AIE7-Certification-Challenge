@@ -531,20 +531,15 @@ class BiotechResearchApp:
         """Generate a cohesive consolidated summary across all agents"""
         
         # Extract key findings from each agent
-        financial_findings = ""
-        clinical_findings = ""
-        competitive_findings = ""
-        
-        agent_icons = {"financial": "💰", "clinical": "🧬", "competitive": "⚔️"}
+        agent_findings = {}
         
         for agent_name, agent_result in agent_results.items():
             if not agent_result or not agent_result.get("analysis"):
                 continue
                 
             analysis = agent_result["analysis"]
-            confidence = confidence_scores.get(agent_name, 0)
             
-            # Extract first meaningful paragraph or key points
+            # Extract key facts and insights
             if "**📊 TRANSCRIPT FACTS:**" in analysis:
                 # Extract facts section
                 facts_start = analysis.find("**📊 TRANSCRIPT FACTS:**")
@@ -556,56 +551,100 @@ class BiotechResearchApp:
                 
                 facts_section = analysis[facts_start:facts_end].replace("**📊 TRANSCRIPT FACTS:**", "").strip()
                 
-                # Take first 2-3 sentences
-                sentences = [s.strip() + "." for s in facts_section.split('.') if len(s.strip()) > 20][:2]
-                key_finding = " ".join(sentences)
+                # Get investment analysis section too
+                if "**🔍 INVESTMENT ANALYSIS:**" in analysis:
+                    analysis_start = analysis.find("**🔍 INVESTMENT ANALYSIS:**")
+                    analysis_end = analysis.find("**📋 SOURCE SUMMARY:")
+                    if analysis_end == -1:
+                        analysis_end = analysis.find("**⚠️ LIMITATIONS:")
+                    if analysis_end == -1:
+                        analysis_end = len(analysis)
+                    
+                    analysis_section = analysis[analysis_start:analysis_end].replace("**🔍 INVESTMENT ANALYSIS:**", "").strip()
+                    combined_content = facts_section + " " + analysis_section
+                else:
+                    combined_content = facts_section
             else:
-                # Fallback: extract first meaningful sentences
-                sentences = analysis.replace('\n', ' ').split('.')
-                meaningful_sentences = []
+                # Fallback: use full analysis
+                combined_content = analysis
+            
+            # Extract most important sentences
+            sentences = combined_content.replace('\n', ' ').split('.')
+            important_sentences = []
+            
+            for sentence in sentences:
+                sentence = sentence.strip()
+                # Look for sentences with key financial/clinical/competitive terms
+                if len(sentence) > 40 and not sentence.startswith('#') and not sentence.startswith('**'):
+                    # Prioritize sentences with key investment terms
+                    key_terms = ['revenue', 'earnings', 'growth', 'clinical', 'trial', 'FDA', 'approval', 
+                                'competitive', 'market', 'guidance', 'pipeline', 'safety', 'efficacy']
+                    if any(term in sentence.lower() for term in key_terms):
+                        important_sentences.append(sentence)
+                        if len(important_sentences) >= 2:
+                            break
+            
+            if not important_sentences:
+                # Fallback to first meaningful sentences
                 for sentence in sentences[:3]:
                     sentence = sentence.strip()
                     if len(sentence) > 30 and not sentence.startswith('#') and not sentence.startswith('**'):
-                        meaningful_sentences.append(sentence)
-                        if len(meaningful_sentences) >= 2:
+                        important_sentences.append(sentence)
+                        if len(important_sentences) >= 1:
                             break
-                key_finding = '. '.join(meaningful_sentences) + '.' if meaningful_sentences else "Analysis completed."
             
-            # Truncate if too long
-            if len(key_finding) > 150:
-                key_finding = key_finding[:150] + "..."
-            
-            # Assign to appropriate category
-            if agent_name == "financial":
-                financial_findings = key_finding
-            elif agent_name == "clinical":
-                clinical_findings = key_finding
-            elif agent_name == "competitive":
-                competitive_findings = key_finding
+            agent_findings[agent_name] = important_sentences
         
-        # Build consolidated summary
-        summary_parts = []
-        
-        if financial_findings:
-            summary_parts.append(f"**💰 Financial Perspective:** {financial_findings}")
-        
-        if clinical_findings:
-            summary_parts.append(f"**🧬 Clinical Perspective:** {clinical_findings}")
-        
-        if competitive_findings:
-            summary_parts.append(f"**⚔️ Competitive Perspective:** {competitive_findings}")
-        
-        if not summary_parts:
+        # Synthesize into coherent paragraph
+        if not any(agent_findings.values()):
             return "**📋 Summary:** No significant findings were identified across the analyzed data sources."
         
-        # Add overall confidence indicator
+        # Build narrative summary
+        summary_sentences = []
+        
+        # Start with financial context if available
+        if agent_findings.get("financial"):
+            financial_sentence = agent_findings["financial"][0]
+            summary_sentences.append(financial_sentence)
+        
+        # Add clinical insights
+        if agent_findings.get("clinical"):
+            clinical_sentence = agent_findings["clinical"][0]
+            # Connect to previous sentence
+            if summary_sentences:
+                summary_sentences.append(f"From a clinical perspective, {clinical_sentence.lower()}")
+            else:
+                summary_sentences.append(clinical_sentence)
+        
+        # Add competitive context
+        if agent_findings.get("competitive"):
+            competitive_sentence = agent_findings["competitive"][0]
+            # Connect to previous sentences
+            if summary_sentences:
+                summary_sentences.append(f"Competitively, {competitive_sentence.lower()}")
+            else:
+                summary_sentences.append(competitive_sentence)
+        
+        # Add additional insights if we have room (aim for 3-5 sentences)
+        if len(summary_sentences) < 4:
+            for agent_name, findings in agent_findings.items():
+                if len(findings) > 1 and len(summary_sentences) < 5:
+                    summary_sentences.append(findings[1])
+        
+        # Add confidence assessment
         avg_confidence = sum(confidence_scores.values()) / len(confidence_scores) if confidence_scores else 0
-        confidence_indicator = "🟢 High" if avg_confidence > 0.7 else "🟡 Moderate" if avg_confidence > 0.5 else "🔴 Low"
+        confidence_text = "high" if avg_confidence > 0.7 else "moderate" if avg_confidence > 0.5 else "limited"
         
-        consolidated = "\n\n".join(summary_parts)
-        consolidated += f"\n\n**📊 Data Quality:** {confidence_indicator} confidence based on available transcript sources."
+        if len(summary_sentences) < 5:
+            summary_sentences.append(f"This analysis is based on {confidence_text} confidence data from available transcript sources.")
         
-        return consolidated
+        # Join into coherent paragraph
+        paragraph = " ".join(summary_sentences)
+        
+        # Clean up any formatting issues
+        paragraph = paragraph.replace("  ", " ").replace(" .", ".").strip()
+        
+        return paragraph
     
     def _calculate_risk_likelihood(self, synthesis: str, agent_results: Dict[str, Any]) -> float:
         """Calculate risk likelihood for risk-based queries"""
